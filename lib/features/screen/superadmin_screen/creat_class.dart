@@ -88,7 +88,7 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
 
       Navigator.pop(context);
     } catch (e, stack) {
-      debugPrint("❌ Error creating class: $e");
+      debugPrint("   Error creating class: $e");
       debugPrint("📌 Stack trace: $stack");
 
       ScaffoldMessenger.of(context).showSnackBar(

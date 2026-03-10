@@ -28,26 +28,26 @@ class HomeChartState extends State<HomeChart> {
     fetchDashboardData();
   }
 
-  // ✅ Make this method public so it can be called from outside
+  //   Make this method public so it can be called from outside
   Future<void> fetchDashboardData() async {
     try {
       final supabase = Supabase.instance.client;
 
-      // ✅ Fetch total classes
+      //   Fetch total classes
       final classesRes = await supabase.from('classes').select();
       totalClasses = classesRes.length;
 
-      // ✅ Fetch total admins from users table
+      //   Fetch total admins from users table
       final adminsRes = await supabase.from('users').select().eq('role', 'admin');
       totalAdmins = adminsRes.length;
 
-      // ✅ Create class ID to name mapping with proper type conversion
+      //   Create class ID to name mapping with proper type conversion
       final classMap = {
         for (var c in classesRes) 
           c['id'].toString(): c['name'] ?? 'Unnamed Class'
       };
 
-      // ✅ Find the latest attendance date overall
+      //   Find the latest attendance date overall
       final latestDateRes = await supabase
           .from('attendance')
           .select('attendance_date')
@@ -58,7 +58,7 @@ class HomeChartState extends State<HomeChart> {
         final latestDate = latestDateRes.first['attendance_date'];
         debugPrint("📊 Latest attendance date: $latestDate");
 
-        // ✅ Get ALL attendance records for the latest date (not just one per class)
+        //   Get ALL attendance records for the latest date (not just one per class)
         final allLatestAttendance = await supabase
             .from('attendance')
             .select('status, class_id')
@@ -112,7 +112,7 @@ class HomeChartState extends State<HomeChart> {
 
       setState(() {});
     } catch (e) {
-      debugPrint("❌ Error fetching dashboard data: $e");
+      debugPrint("   Error fetching dashboard data: $e");
     }
   }
 

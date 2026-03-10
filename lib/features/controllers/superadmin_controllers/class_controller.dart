@@ -11,14 +11,14 @@ class ClassController {
           .select(); // return inserted row(s)
 
       // Log response for debugging
-      print("✅ Class inserted: $response");
+      print("  Class inserted: $response");
     } on PostgrestException catch (e) {
       // Catches database errors
-      print("❌ PostgrestException: ${e.message}");
+      print("   PostgrestException: ${e.message}");
       throw Exception(e.message);
     } catch (e, stack) {
       // Catches any other error
-      print("❌ Unknown error: $e");
+      print("   Unknown error: $e");
       print(stack);
       rethrow;
     }

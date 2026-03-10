@@ -42,7 +42,7 @@ class _CreateAdminScreenState extends State<CreateAdminScreen> {
         _classes = List<Map<String, dynamic>>.from(response);
       });
     } catch (e) {
-      debugPrint("❌ Error loading classes: $e");
+      debugPrint("   Error loading classes: $e");
     }
   }
 
@@ -124,7 +124,7 @@ class _CreateAdminScreenState extends State<CreateAdminScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "✅ Admin created successfully",
+            "  Admin created successfully",
             style: GoogleFonts.dmSans(),
           ),
           backgroundColor: AppColors.success,
@@ -155,7 +155,7 @@ class _CreateAdminScreenState extends State<CreateAdminScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "❌ Error: ${e.toString()}",
+            "   Error: ${e.toString()}",
             style: GoogleFonts.dmSans(),
           ),
           backgroundColor: AppColors.error,
@@ -175,8 +175,10 @@ class _CreateAdminScreenState extends State<CreateAdminScreen> {
     final cleanedPhone = value.replaceAll(RegExp(r'[^\d]'), '');
     
     // Check if phone starts with 09
-    if (!cleanedPhone.startsWith('09') || !cleanedPhone.startsWith('07') ) {
+    if (!cleanedPhone.startsWith('09') && !cleanedPhone.startsWith('07')) {
+      print("the cleanedPhone is: $cleanedPhone");
       return "Phone number must start with '09' or '07' ";
+      
     }
     
     // Check total length is 10 digits

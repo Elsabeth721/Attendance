@@ -11,47 +11,533 @@ import 'package:permission_handler/permission_handler.dart';
 class ClassAttendancePage extends StatefulWidget {
   final String classId;
   final String className;
-
   const ClassAttendancePage({
     super.key,
     required this.classId,
     required this.className,
   });
-
   @override
   State<ClassAttendancePage> createState() => _ClassAttendancePageState();
 }
 
+class _TableHeader extends StatelessWidget {
+  final List<DateTime> dates;
+  final DateFormat dateFormatter;
+  final double containerWidth;
+  final double scrollOffset;
+
+  const _TableHeader({
+    required this.dates,
+    required this.dateFormatter,
+    required this.containerWidth,
+    required this.scrollOffset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 60,
+      color: AppColors.primary.withOpacity(0.1),
+      child: Stack(
+        children: [
+          // Fixed "No." column in header
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: Container(
+              width: 60,
+              color: AppColors.primary.withOpacity(0.1),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  "No.",
+                  style: GoogleFonts.dmSans(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+          // Scrollable header columns – synced perfectly with body via offset + OverflowBox (no overflow error)
+          Positioned(
+            left: 60,
+            top: 0,
+            bottom: 0,
+            child: SizedBox(
+              width: containerWidth - 60,
+              child: ClipRect(
+                child: OverflowBox(
+                  maxWidth: double.infinity,
+                  alignment: Alignment.topLeft,
+                  child: Transform.translate(
+                    offset: Offset(-scrollOffset, 0),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 180,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Student Name",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 150,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Phone Number",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ...dates.map((d) => SizedBox(
+                              width: 120,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  dateFormatter.format(d),
+                                  style: GoogleFonts.dmSans(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            )),
+                        SizedBox(
+                          width: 100,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Present",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryLight,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 100,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Absent",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.error,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 100,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Patient",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.warning,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 100,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              "Actions",
+                              style: GoogleFonts.dmSans(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TableBody extends StatefulWidget {
+  final Map<String, Map<DateTime, Map<String, dynamic>>> students;
+  final List<Map<String, dynamic>> allRecords;
+  final List<DateTime> filteredUniqueDates;
+  final Function(Map<String, dynamic>) onEditTap;
+  final Function(String, Map<DateTime, Map<String, dynamic>>) onViewRecords;
+  final Function(String, Map<DateTime, Map<String, dynamic>>) onExportStudent;
+  final ScrollController horizontalScrollController;
+
+  const _TableBody({
+    required this.students,
+    required this.allRecords,
+    required this.filteredUniqueDates,
+    required this.onEditTap,
+    required this.onViewRecords,
+    required this.onExportStudent,
+    required this.horizontalScrollController,
+  });
+
+  @override
+  State<_TableBody> createState() => _TableBodyState();
+}
+
+class _TableBodyState extends State<_TableBody> {
+  final ScrollController _verticalController = ScrollController();
+
+  @override
+  void dispose() {
+    _verticalController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // final studentEntries = widget.students.entries.toList();
+    final studentEntries = widget.students.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return Scrollbar(
+      controller: _verticalController,
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        controller: _verticalController,
+        scrollDirection: Axis.vertical,
+        child: SizedBox(
+          height: studentEntries.length * 60.0,
+          child: Row(
+            children: [
+              // Fixed "No." column – stays completely pinned (no horizontal scroll)
+              Container(
+                width: 60,
+                child: Column(
+                  children: [
+                    ...studentEntries.asMap().entries.map((entryWithIndex) {
+                      final index = entryWithIndex.key;
+                      return Container(
+                        height: 60,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: AppColors.border.withOpacity(0.1),
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                        child: Center(
+                          child: Text(
+                            '${index + 1}',
+                            style: GoogleFonts.dmSans(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              // Scrollable body – user scrolls this horizontally, header follows perfectly
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: widget.horizontalScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: Column(
+                    children: [
+                      ...studentEntries.map((entry) {
+                        final name = entry.key;
+                        final dateRecords = entry.value;
+                        final studentRecord = widget.allRecords.firstWhere(
+                          (record) => record["name"] == name,
+                          orElse: () => {"phone": "N/A"},
+                        );
+                        final phone = studentRecord["phone"] ?? "N/A";
+                        int totalPresent = 0;
+                        int totalAbsent = 0;
+                        int totalPatient = 0;
+
+                        return Container(
+                          height: 60,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: AppColors.border.withOpacity(0.1),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 180,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text(
+                                    name,
+                                    style: GoogleFonts.dmSans(fontWeight: FontWeight.w500),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 150,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text(
+                                    phone,
+                                    style: GoogleFonts.dmSans(fontWeight: FontWeight.w500),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                              ...widget.filteredUniqueDates.map((d) {
+                                final record = dateRecords[d];
+                                final status = record?["status"] ?? "-";
+                                if (status == "Present") totalPresent++;
+                                if (status == "Absent") totalAbsent++;
+                                if (status == "Patient") totalPatient++;
+                                final hasRecord = record != null;
+                                Color statusColor = AppColors.textSecondary;
+                                if (status == "Present") statusColor = AppColors.success;
+                                if (status == "Absent") statusColor = AppColors.error;
+                                if (status == "Patient") statusColor = AppColors.warning;
+
+                                final originalRecord = widget.allRecords.firstWhere(
+                                  (r) => r["name"] == name && r["date"] == d,
+                                  orElse: () => {},
+                                );
+
+                                return SizedBox(
+                                  width: 120,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: InkWell(
+                                      onTap: hasRecord
+                                          ? () {
+                                              widget.onEditTap({
+                                                "name": name,
+                                                "phone": phone,
+                                                "date": d,
+                                                "status": status,
+                                                "attendance_id": record!["attendance_id"],
+                                                "student_id": originalRecord["student_id"] ?? "",
+                                              });
+                                            }
+                                          : null,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: hasRecord ? statusColor.withOpacity(0.1) : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: hasRecord ? Border.all(color: statusColor.withOpacity(0.3)) : null,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            _getStatusIcon(status),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                status,
+                                                style: GoogleFonts.dmSans(
+                                                  color: statusColor,
+                                                  fontWeight: FontWeight.w500,
+                                                  fontSize: 12,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
+                              SizedBox(
+                                width: 100,
+                                child: Center(
+                                  child: Text(
+                                    "$totalPresent",
+                                    style: GoogleFonts.dmSans(
+                                      color: AppColors.success,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 100,
+                                child: Center(
+                                  child: Text(
+                                    "$totalAbsent",
+                                    style: GoogleFonts.dmSans(
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 100,
+                                child: Center(
+                                  child: Text(
+                                    "$totalPatient",
+                                    style: GoogleFonts.dmSans(
+                                      color: AppColors.warning,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 100,
+                                child: Center(
+                                  child: PopupMenuButton<String>(
+                                    icon: Icon(Icons.more_vert, color: AppColors.primary),
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem(
+                                        value: 'view',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.visibility, color: AppColors.info),
+                                            const SizedBox(width: 8),
+                                            Text('View All Records', style: GoogleFonts.dmSans()),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'export',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.download, color: AppColors.primary),
+                                            const SizedBox(width: 8),
+                                            Text('Export Student', style: GoogleFonts.dmSans()),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    onSelected: (value) {
+                                      if (value == 'view') {
+                                        widget.onViewRecords(name, dateRecords);
+                                      } else if (value == 'export') {
+                                        widget.onExportStudent(name, dateRecords);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _getStatusIcon(String status) {
+    switch (status) {
+      case "Present":
+        return Icon(Icons.check_circle, color: AppColors.success, size: 18);
+      case "Absent":
+        return Icon(Icons.cancel, color: AppColors.error, size: 18);
+      case "Patient":
+        return Icon(Icons.medical_services, color: AppColors.warning, size: 18);
+      default:
+        return Icon(Icons.help, color: AppColors.textSecondary, size: 18);
+    }
+  }
+}
+
 class _ClassAttendancePageState extends State<ClassAttendancePage> {
   final supabase = Supabase.instance.client;
-
   List<Map<String, dynamic>> allRecords = [];
   bool isLoading = true;
   bool isExporting = false;
-
   DateTime? startDate;
   DateTime? endDate;
   String selectedStatus = "All";
   String searchQuery = "";
-
   List<DateTime> uniqueDates = [];
+  double _horizontalScrollOffset = 0.0;
+  late final ScrollController _horizontalScrollController;
+  final GlobalKey _tableContainerKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    _horizontalScrollController = ScrollController();
+    _horizontalScrollController.addListener(_onHorizontalScroll);
     fetchAttendanceRecords();
+  }
+
+  void _onHorizontalScroll() {
+    final newOffset = _horizontalScrollController.offset;
+    if (_horizontalScrollOffset != newOffset) {
+      setState(() {
+        _horizontalScrollOffset = newOffset;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _horizontalScrollController.removeListener(_onHorizontalScroll);
+    _horizontalScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> fetchAttendanceRecords() async {
     try {
-      // Get students with phone numbers for this specific class
       final studentsResponse = await supabase
           .from("students")
           .select("id, first_name, last_name, phone_number1")
           .eq("grade_id", widget.classId);
-
-      final studentIds =
-          (studentsResponse as List).map((s) => s["id"] as String).toList();
+      (studentsResponse as List).sort((a, b) {
+        final nameA = (a["first_name"] as String? ?? "").trim();
+        final nameB = (b["first_name"] as String? ?? "").trim();
+        return nameA.compareTo(nameB);
+      });
+      final studentIds = (studentsResponse as List)
+          .map((s) => s["id"] as String)
+          .toList();
 
       if (studentIds.isEmpty) {
         setState(() {
@@ -67,7 +553,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
           .inFilter("student_id", studentIds)
           .order("attendance_date", ascending: true);
 
-      // Create student map with phone numbers
       final studentMap = {
         for (var s in studentsResponse)
           s["id"]: {
@@ -78,8 +563,8 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
 
       setState(() {
         allRecords = (response as List).map<Map<String, dynamic>>((row) {
-          final studentInfo = studentMap[row["student_id"]] ??
-              {"name": "Unknown", "phone": "N/A"};
+          final studentInfo =
+              studentMap[row["student_id"]] ?? {"name": "Unknown", "phone": "N/A"};
           return {
             "attendance_id": row["id"],
             "student_id": row["student_id"],
@@ -90,17 +575,14 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
           };
         }).toList();
 
-        uniqueDates = allRecords
-            .map((e) => e["date"] as DateTime)
-            .toSet()
-            .toList()
+        uniqueDates = allRecords.map((e) => e["date"] as DateTime).toSet().toList()
           ..sort((a, b) => a.compareTo(b));
 
         isLoading = false;
       });
     } catch (e) {
       setState(() => isLoading = false);
-      debugPrint("❌ Error fetching attendance: $e");
+      debugPrint("Error fetching attendance: $e");
     }
   }
 
@@ -109,7 +591,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       if (await Permission.manageExternalStorage.isGranted) {
         return true;
       }
-
       final status = await Permission.manageExternalStorage.request();
       return status.isGranted;
     } catch (e) {
@@ -120,12 +601,8 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
 
   Future<void> _exportToCSV() async {
     setState(() => isExporting = true);
-    debugPrint("🔄 Starting CSV export...");
-
     try {
-      debugPrint("📁 Requesting storage permission...");
       final hasPermission = await _requestStoragePermission();
-
       if (!hasPermission) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -146,7 +623,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       }
 
       final csvContent = _generateCSVContent();
-      debugPrint("📊 CSV content generated: ${csvContent.length} characters");
 
       Directory directory;
       if (Platform.isAndroid) {
@@ -158,25 +634,17 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
         directory = await getApplicationDocumentsDirectory();
       }
 
-      debugPrint("📂 Directory: ${directory.path}");
-
       final fileName =
           '${widget.className}_attendance_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
       final filePath = '${directory.path}/$fileName';
-      debugPrint("💾 Saving to: $filePath");
-
       final file = File(filePath);
       await file.writeAsString(csvContent);
-      debugPrint("✅ File saved successfully!");
 
       setState(() => isExporting = false);
-
-      final result = await OpenFile.open(filePath);
-      debugPrint("📤 Open file result: ${result.type} - ${result.message}");
+      await OpenFile.open(filePath);
 
       _showExportSuccess('CSV', filePath);
     } catch (e) {
-      debugPrint("❌ Export error: $e");
       setState(() => isExporting = false);
       _showExportError(e.toString());
     }
@@ -184,7 +652,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
 
   Future<void> _exportToText() async {
     setState(() => isExporting = true);
-
     try {
       if (!await _requestStoragePermission()) {
         throw Exception('Storage permission is required to save files');
@@ -205,14 +672,11 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       final fileName =
           '${widget.className}_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.txt';
       final filePath = '${directory.path}/$fileName';
-
       final file = File(filePath);
       await file.writeAsString(textContent);
 
       setState(() => isExporting = false);
-
       await OpenFile.open(filePath);
-
       _showExportSuccess('Text', filePath);
     } catch (e) {
       setState(() => isExporting = false);
@@ -299,38 +763,26 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       students.putIfAbsent(record["name"], () => {});
       students[record["name"]]![record["date"]] = record["status"];
     }
-
     final csv = StringBuffer();
-
-    // Header row
     csv.write('Student Name,');
     csv.write(filteredUniqueDates
         .map((d) => '"${DateFormat('MMM dd').format(d)}"')
         .join(','));
     csv.write(',Total Present,Total Absent,Total Patient\n');
-
-    // Data rows
     students.forEach((name, dateStatuses) {
       int totalPresent = 0;
       int totalAbsent = 0;
       int totalPatient = 0;
-
       csv.write('"$name",');
-
-      // Date columns
       for (var date in filteredUniqueDates) {
         final status = dateStatuses[date] ?? '-';
         if (status == "Present") totalPresent++;
         if (status == "Absent") totalAbsent++;
         if (status == "Patient") totalPatient++;
-
         csv.write('"$status",');
       }
-
-      // Total columns
       csv.write('$totalPresent,$totalAbsent,$totalPatient\n');
     });
-
     return csv.toString();
   }
 
@@ -340,9 +792,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       students.putIfAbsent(record["name"], () => {});
       students[record["name"]]![record["date"]] = record["status"];
     }
-
     final text = StringBuffer();
-
     text.writeln('${widget.className.toUpperCase()} ATTENDANCE RECORDS REPORT');
     text.writeln('${'=' * (widget.className.length + 25)}');
     text.writeln(
@@ -352,15 +802,11 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
     text.writeln('Total Records: ${filteredRecords.length}');
     text.writeln('Total Students: ${students.length}');
     text.writeln();
-
-    // Summary section
     text.writeln('SUMMARY STATISTICS:');
     text.writeln('-------------------');
-
     int totalPresent = 0;
     int totalAbsent = 0;
     int totalPatient = 0;
-
     students.forEach((name, dateStatuses) {
       for (var status in dateStatuses.values) {
         if (status == "Present") totalPresent++;
@@ -368,53 +814,42 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
         if (status == "Patient") totalPatient++;
       }
     });
-
     text.writeln('Total Present: $totalPresent');
     text.writeln('Total Absent: $totalAbsent');
     text.writeln('Total Patient: $totalPatient');
     text.writeln(
         'Attendance Rate: ${((totalPresent / filteredRecords.length) * 100).toStringAsFixed(1)}%');
     text.writeln();
-
-    // Detailed section
     text.writeln('DETAILED STUDENT RECORDS:');
     text.writeln('-------------------------');
-
     students.forEach((name, dateStatuses) {
       text.writeln('STUDENT: $name');
       text.writeln('${'=' * (name.length + 9)}');
-
       int studentPresent = 0;
       int studentAbsent = 0;
       int studentPatient = 0;
-
       final sortedDates = dateStatuses.keys.toList()..sort();
       for (var date in sortedDates) {
         final status = dateStatuses[date]!;
         if (status == "Present") studentPresent++;
         if (status == "Absent") studentAbsent++;
         if (status == "Patient") studentPatient++;
-
         text.writeln(
-            '  📅 ${DateFormat('MMM dd, yyyy').format(date)}: $status');
+            ' 📅 ${DateFormat('MMM dd, yyyy').format(date)}: $status');
       }
-
       text.writeln();
-      text.writeln('  📊 SUMMARY:');
-      text.writeln('     Present: $studentPresent');
-      text.writeln('     Absent: $studentAbsent');
-      text.writeln('     Patient: $studentPatient');
+      text.writeln(' 📊 SUMMARY:');
+      text.writeln(' Present: $studentPresent');
+      text.writeln(' Absent: $studentAbsent');
+      text.writeln(' Patient: $studentPatient');
       text.writeln(
-          '     Attendance Rate: ${studentPresent + studentAbsent + studentPatient > 0 ? ((studentPresent / (studentPresent + studentAbsent + studentPatient)) * 100).toStringAsFixed(1) : 0}%');
+          ' Attendance Rate: ${studentPresent + studentAbsent + studentPatient > 0 ? ((studentPresent / (studentPresent + studentAbsent + studentPatient)) * 100).toStringAsFixed(1) : 0}%');
       text.writeln();
     });
-
     return text.toString();
   }
 
   void _showExportSuccess(String format, String filePath) {
-    final fileName = filePath.split('/').last;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Column(
@@ -427,18 +862,14 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                 const SizedBox(width: 8),
                 Text(
                   '$format file exported!',
-                  style: GoogleFonts.dmSans(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               'Saved to Downloads folder',
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-              ),
+              style: GoogleFonts.dmSans(fontSize: 12),
             ),
           ],
         ),
@@ -447,9 +878,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
         action: SnackBarAction(
           label: 'Open',
           textColor: Colors.white,
-          onPressed: () {
-            OpenFile.open(filePath);
-          },
+          onPressed: () => OpenFile.open(filePath),
         ),
       ),
     );
@@ -468,18 +897,14 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                 const SizedBox(width: 8),
                 Text(
                   'Export failed',
-                  style: GoogleFonts.dmSans(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               error,
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-              ),
+              style: GoogleFonts.dmSans(fontSize: 12),
             ),
           ],
         ),
@@ -533,51 +958,30 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
   Future<void> _updateAttendanceStatus(String attendanceId, String newStatus,
       String studentId, DateTime date) async {
     try {
-      debugPrint(
-          "🔄 Updating attendance: attendanceId=$attendanceId, studentId=$studentId, date=$date, newStatus=$newStatus");
-
-      // First check if we have a valid attendance ID
       if (attendanceId.isNotEmpty && attendanceId != "null") {
-        // Update existing record - only update status
         await supabase.from("attendance").update({
           "status": newStatus,
         }).eq("id", attendanceId);
-
-        debugPrint("✅ Updated existing record: $attendanceId");
       } else {
-        // Create new record - make sure we have the correct date format
         final formattedDate = date.toIso8601String().split('T')[0];
-
         await supabase.from("attendance").insert({
           "student_id": studentId,
           "attendance_date": formattedDate,
           "status": newStatus,
         });
-
-        debugPrint(
-            "✅ Created new record for student: $studentId, date: $formattedDate");
       }
 
-      // Refresh the data
       await fetchAttendanceRecords();
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Attendance updated successfully',
-            style: GoogleFonts.dmSans(),
-          ),
+          content: Text('Attendance updated successfully', style: GoogleFonts.dmSans()),
           backgroundColor: AppColors.success,
         ),
       );
     } catch (e) {
-      debugPrint("❌ Error updating attendance: $e");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Failed to update attendance: $e',
-            style: GoogleFonts.dmSans(),
-          ),
+          content: Text('Failed to update attendance: $e', style: GoogleFonts.dmSans()),
           backgroundColor: AppColors.error,
         ),
       );
@@ -587,88 +991,32 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
   Future<void> _deleteAttendanceRecord(String attendanceId) async {
     try {
       await supabase.from("attendance").delete().eq("id", attendanceId);
-
-      fetchAttendanceRecords();
-
+      await fetchAttendanceRecords();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Attendance record deleted successfully',
-            style: GoogleFonts.dmSans(),
-          ),
+          content: Text('Attendance record deleted successfully', style: GoogleFonts.dmSans()),
           backgroundColor: AppColors.success,
         ),
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Failed to delete attendance: $e',
-            style: GoogleFonts.dmSans(),
-          ),
+          content: Text('Failed to delete attendance: $e', style: GoogleFonts.dmSans()),
           backgroundColor: AppColors.error,
         ),
       );
     }
   }
 
-  List<Map<String, dynamic>> get filteredRecords {
-    return allRecords.where((record) {
-      final matchesStatus =
-          selectedStatus == "All" || record["status"] == selectedStatus;
-      final matchesDate = (startDate == null ||
-              record["date"]
-                  .isAfter(startDate!.subtract(const Duration(days: 1)))) &&
-          (endDate == null ||
-              record["date"].isBefore(endDate!.add(const Duration(days: 1))));
-      final matchesSearch =
-          record["name"].toLowerCase().contains(searchQuery.toLowerCase());
-
-      return matchesStatus && matchesDate && matchesSearch;
-    }).toList();
-  }
-
-  List<DateTime> get filteredUniqueDates {
-    return uniqueDates.where((date) {
-      final matchesDate = (startDate == null ||
-              date.isAfter(startDate!.subtract(const Duration(days: 1)))) &&
-          (endDate == null ||
-              date.isBefore(endDate!.add(const Duration(days: 1))));
-      return matchesDate;
-    }).toList();
-  }
-
-  Future<void> _pickStartDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: startDate ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-    if (picked != null) setState(() => startDate = picked);
-  }
-
-  Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: endDate ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-    if (picked != null) setState(() => endDate = picked);
-  }
-
   void _showEditDialog(Map<String, dynamic> record) {
     String currentStatus = record["status"];
-
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
             backgroundColor: AppColors.surface,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(
               'Edit Attendance Status',
               style: GoogleFonts.dmSans(
@@ -680,7 +1028,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Student Info
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -700,9 +1047,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                       const SizedBox(height: 4),
                       Text(
                         'Date: ${DateFormat("MMM dd, yyyy").format(record["date"])}',
-                        style: GoogleFonts.dmSans(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: GoogleFonts.dmSans(color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -716,8 +1061,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Status Selection
                 Text(
                   'Select New Status:',
                   style: GoogleFonts.dmSans(
@@ -741,9 +1084,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                             status,
                             style: GoogleFonts.dmSans(
                               fontWeight: FontWeight.w500,
-                              color: isSelected
-                                  ? Colors.white
-                                  : _getStatusColor(status),
+                              color: isSelected ? Colors.white : _getStatusColor(status),
                             ),
                           ),
                         ],
@@ -769,9 +1110,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                 onPressed: () => Navigator.pop(context),
                 child: Text(
                   'Cancel',
-                  style: GoogleFonts.dmSans(
-                    color: AppColors.textSecondary,
-                  ),
+                  style: GoogleFonts.dmSans(color: AppColors.textSecondary),
                 ),
               ),
               ElevatedButton(
@@ -783,14 +1122,10 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                       record["student_id"]?.toString() ?? "",
                       record["date"]);
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                ),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                 child: Text(
                   'Update Status',
-                  style: GoogleFonts.dmSans(
-                    color: AppColors.textOnPrimary,
-                  ),
+                  style: GoogleFonts.dmSans(color: AppColors.textOnPrimary),
                 ),
               ),
             ],
@@ -828,9 +1163,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'Cancel',
-              style: GoogleFonts.dmSans(
-                color: AppColors.textSecondary,
-              ),
+              style: GoogleFonts.dmSans(color: AppColors.textSecondary),
             ),
           ),
           ElevatedButton(
@@ -838,14 +1171,10 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
               Navigator.pop(context);
               _deleteAttendanceRecord(record["attendance_id"]);
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: Text(
               'Delete',
-              style: GoogleFonts.dmSans(
-                color: Colors.white,
-              ),
+              style: GoogleFonts.dmSans(color: Colors.white),
             ),
           ),
         ],
@@ -879,6 +1208,47 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
     }
   }
 
+  List<Map<String, dynamic>> get filteredRecords {
+    return allRecords.where((record) {
+      final matchesStatus = selectedStatus == "All" || record["status"] == selectedStatus;
+      final matchesDate = (startDate == null ||
+              record["date"].isAfter(startDate!.subtract(const Duration(days: 1)))) &&
+          (endDate == null ||
+              record["date"].isBefore(endDate!.add(const Duration(days: 1))));
+      final matchesSearch = record["name"].toLowerCase().contains(searchQuery.toLowerCase());
+      return matchesStatus && matchesDate && matchesSearch;
+    }).toList();
+  }
+
+  List<DateTime> get filteredUniqueDates {
+    return uniqueDates.where((date) {
+      final matchesDate = (startDate == null ||
+              date.isAfter(startDate!.subtract(const Duration(days: 1)))) &&
+          (endDate == null || date.isBefore(endDate!.add(const Duration(days: 1))));
+      return matchesDate;
+    }).toList();
+  }
+
+  Future<void> _pickStartDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: startDate ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null) setState(() => startDate = picked);
+  }
+
+  Future<void> _pickEndDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: endDate ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null) setState(() => endDate = picked);
+  }
+
   String _getPageTitle() {
     if (startDate == null && endDate == null) {
       return "${widget.className} - All Attendance";
@@ -898,7 +1268,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
   void _showStudentRecords(
       String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final sortedDates = records.keys.toList()..sort();
-
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -945,15 +1314,13 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                     final date = sortedDates[index];
                     final record = records[date]!;
                     final status = record["status"];
-
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.background,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: AppColors.border.withOpacity(0.3)),
+                        border: Border.all(color: AppColors.border.withOpacity(0.3)),
                       ),
                       child: Row(
                         children: [
@@ -990,25 +1357,19 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                               IconButton(
                                 onPressed: () {
                                   Navigator.pop(context);
-                                  // Find the original record to get student_id
                                   final originalRecord = allRecords.firstWhere(
-                                    (r) =>
-                                        r["name"] == studentName &&
-                                        r["date"] == date,
+                                    (r) => r["name"] == studentName && r["date"] == date,
                                     orElse: () => {},
                                   );
-
                                   _showEditDialog({
                                     "name": studentName,
                                     "date": date,
                                     "status": status,
                                     "attendance_id": record["attendance_id"],
-                                    "student_id":
-                                        originalRecord["student_id"] ?? "",
+                                    "student_id": originalRecord["student_id"] ?? "",
                                   });
                                 },
-                                icon:
-                                    Icon(Icons.edit, color: AppColors.primary),
+                                icon: Icon(Icons.edit, color: AppColors.primary),
                                 tooltip: 'Edit',
                               ),
                               IconButton(
@@ -1021,8 +1382,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                                     "attendance_id": record["attendance_id"],
                                   });
                                 },
-                                icon:
-                                    Icon(Icons.delete, color: AppColors.error),
+                                icon: Icon(Icons.delete, color: AppColors.error),
                                 tooltip: 'Delete',
                               ),
                             ],
@@ -1043,7 +1403,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
   void _downloadStudentExcel(
       String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final csvData = _generateStudentCSV(studentName, records);
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -1068,15 +1427,12 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
       String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final csv = StringBuffer();
     final sortedDates = records.keys.toList()..sort();
-
     csv.write('Student Name,Date,Status\n');
-
     for (var date in sortedDates) {
       final record = records[date]!;
       csv.write(
           '"$studentName",${DateFormat('yyyy-MM-dd').format(date)},${record["status"]}\n');
     }
-
     return csv.toString();
   }
 
@@ -1084,7 +1440,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
   Widget build(BuildContext context) {
     final dateFormatter = DateFormat("MMM dd");
 
-    // Group by student with proper record data
     final students = <String, Map<DateTime, Map<String, dynamic>>>{};
     for (var record in filteredRecords) {
       students.putIfAbsent(record["name"], () => {});
@@ -1133,8 +1488,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   CircularProgressIndicator(
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -1149,7 +1503,6 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
             )
           : Column(
               children: [
-                // Filters Card
                 Container(
                   margin: const EdgeInsets.all(16),
                   padding: const EdgeInsets.all(16),
@@ -1169,26 +1522,26 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                   ),
                   child: Column(
                     children: [
-                      // Date Range
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: _pickStartDate,
-                              icon: Icon(Icons.calendar_today,
-                                  color: AppColors.primary, size: 18),
+                              icon: Icon(
+                                Icons.calendar_today,
+                                color: AppColors.primary,
+                                size: 18,
+                              ),
                               label: Text(
                                 startDate == null
                                     ? "Start Date"
-                                    : DateFormat("MMM dd, yyyy")
-                                        .format(startDate!),
+                                    : DateFormat("MMM dd, yyyy").format(startDate!),
                                 style: GoogleFonts.dmSans(),
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.textPrimary,
                                 side: BorderSide(color: AppColors.border),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
@@ -1196,27 +1549,27 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: _pickEndDate,
-                              icon: Icon(Icons.calendar_today,
-                                  color: AppColors.primary, size: 18),
+                              icon: Icon(
+                                Icons.calendar_today,
+                                color: AppColors.primary,
+                                size: 18,
+                              ),
                               label: Text(
                                 endDate == null
                                     ? "End Date"
-                                    : DateFormat("MMM dd, yyyy")
-                                        .format(endDate!),
+                                    : DateFormat("MMM dd, yyyy").format(endDate!),
                                 style: GoogleFonts.dmSans(),
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.textPrimary,
                                 side: BorderSide(color: AppColors.border),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-
                       Row(
                         children: [
                           Expanded(
@@ -1228,8 +1581,7 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                                         value: status,
                                         child: Text(
                                           status,
-                                          style: GoogleFonts.dmSans(
-                                              color: AppColors.textSecondary),
+                                          style: GoogleFonts.dmSans(color: AppColors.textSecondary),
                                         ),
                                       ))
                                   .toList(),
@@ -1251,8 +1603,10 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                               decoration: InputDecoration(
                                 labelText: "Search Student",
                                 labelStyle: GoogleFonts.dmSans(),
-                                prefixIcon: Icon(Icons.search,
-                                    color: AppColors.primary),
+                                prefixIcon: Icon(
+                                  Icons.search,
+                                  color: AppColors.primary,
+                                ),
                                 border: const OutlineInputBorder(),
                               ),
                               onChanged: (value) {
@@ -1263,13 +1617,12 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: Container(
+                    key: _tableContainerKey,
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
@@ -1282,247 +1635,30 @@ class _ClassAttendancePageState extends State<ClassAttendancePage> {
                         ),
                       ],
                     ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        headingRowColor: MaterialStateColor.resolveWith(
-                          (states) => AppColors.primary.withOpacity(0.1),
+                    child: Column(
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            return _TableHeader(
+                              dates: filteredUniqueDates,
+                              dateFormatter: dateFormatter,
+                              containerWidth: constraints.maxWidth,
+                              scrollOffset: _horizontalScrollOffset,
+                            );
+                          },
                         ),
-                        dataRowColor: MaterialStateColor.resolveWith(
-                          (states) => AppColors.surface,
+                        Expanded(
+                          child: _TableBody(
+                            students: students,
+                            allRecords: allRecords,
+                            filteredUniqueDates: filteredUniqueDates,
+                            onEditTap: _showEditDialog,
+                            onViewRecords: _showStudentRecords,
+                            onExportStudent: _downloadStudentExcel,
+                            horizontalScrollController: _horizontalScrollController,
+                          ),
                         ),
-                        columns: [
-                          DataColumn(
-                            label: Text(
-                              "Student Name",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          DataColumn(
-                            label: Text(
-                              "Phone Number",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          ...filteredUniqueDates.map((d) => DataColumn(
-                                label: Text(
-                                  dateFormatter.format(d),
-                                  style: GoogleFonts.dmSans(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              )),
-                          DataColumn(
-                            label: Text(
-                              "Present",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryLight,
-                              ),
-                            ),
-                          ),
-                          DataColumn(
-                            label: Text(
-                              "Absent",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.error,
-                              ),
-                            ),
-                          ),
-                          DataColumn(
-                            label: Text(
-                              "Patient",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.secondaryDark,
-                              ),
-                            ),
-                          ),
-                          DataColumn(
-                            label: Text(
-                              "Actions",
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                        rows: students.entries.map((entry) {
-                          final name = entry.key;
-                          final dateRecords = entry.value;
-                          final studentRecord = allRecords.firstWhere(
-                              (record) => record["name"] == name,
-                              orElse: () => {"phone": "N/A"});
-                          final phone = studentRecord["phone"] ?? "N/A";
-
-                          int totalPresent = 0;
-                          int totalAbsent = 0;
-                          int totalPatient = 0;
-
-                          final cells = <DataCell>[
-                            DataCell(Text(
-                              name,
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )),
-                            DataCell(Text(
-                              phone,
-                              style: GoogleFonts.dmSans(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )),
-                            ...filteredUniqueDates.map((d) {
-                              final record = dateRecords[d];
-                              final status = record?["status"] ?? "-";
-                              if (status == "Present") totalPresent++;
-                              if (status == "Absent") totalAbsent++;
-                              if (status == "Patient") totalPatient++;
-
-                              final hasRecord = record != null;
-                              Color statusColor = AppColors.textSecondary;
-                              if (status == "Present")
-                                statusColor = AppColors.success;
-                              if (status == "Absent")
-                                statusColor = AppColors.error;
-                              if (status == "Patient")
-                                statusColor = AppColors.warning;
-
-                              // Find the original record to get student_id
-                              final originalRecord = allRecords.firstWhere(
-                                (r) => r["name"] == name && r["date"] == d,
-                                orElse: () => {},
-                              );
-
-                              return DataCell(
-                                InkWell(
-                                  onTap: hasRecord
-                                      ? () {
-                                          _showEditDialog({
-                                            "name": name,
-                                            "phone": phone,
-                                            "date": d,
-                                            "status": status,
-                                            "attendance_id":
-                                                record!["attendance_id"],
-                                            "student_id":
-                                                originalRecord["student_id"] ??
-                                                    "",
-                                          });
-                                        }
-                                      : null,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: hasRecord
-                                          ? statusColor.withOpacity(0.1)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: hasRecord
-                                          ? Border.all(
-                                              color:
-                                                  statusColor.withOpacity(0.3))
-                                          : null,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _getStatusIcon(status),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          status,
-                                          style: GoogleFonts.dmSans(
-                                            color: statusColor,
-                                            fontWeight: FontWeight.w500,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                        if (hasRecord) ...[
-                                          const SizedBox(width: 4),
-                                          Icon(Icons.edit,
-                                              color: statusColor, size: 12),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                            DataCell(Text(
-                              "$totalPresent",
-                              style: GoogleFonts.dmSans(
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )),
-                            DataCell(Text(
-                              "$totalAbsent",
-                              style: GoogleFonts.dmSans(
-                                color: AppColors.error,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )),
-                            DataCell(Text(
-                              "$totalPatient",
-                              style: GoogleFonts.dmSans(
-                                color: AppColors.warning,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            )),
-                            DataCell(
-                              PopupMenuButton<String>(
-                                icon: Icon(Icons.more_vert,
-                                    color: AppColors.primary),
-                                itemBuilder: (context) => [
-                                  PopupMenuItem(
-                                    value: 'view',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.visibility,
-                                            color: AppColors.info),
-                                        const SizedBox(width: 8),
-                                        Text('View All Records',
-                                            style: GoogleFonts.dmSans()),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'export',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.download,
-                                            color: AppColors.primary),
-                                        const SizedBox(width: 8),
-                                        Text('Export Student',
-                                            style: GoogleFonts.dmSans()),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                                onSelected: (value) {
-                                  if (value == 'view') {
-                                    _showStudentRecords(name, dateRecords);
-                                  } else if (value == 'export') {
-                                    _downloadStudentExcel(name, dateRecords);
-                                  }
-                                },
-                              ),
-                            ),
-                          ];
-
-                          return DataRow(cells: cells);
-                        }).toList(),
-                      ),
+                      ],
                     ),
                   ),
                 ),

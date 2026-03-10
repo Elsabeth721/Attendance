@@ -147,7 +147,7 @@ class _LoginPageState extends State<LoginPage> {
 
       if (admin != null) {
         final adminName = admin['username'] as String? ?? 'Admin';
-        debugPrint("✅ Admin logged in: ${admin['username']}");
+        debugPrint("  Admin logged in: ${admin['username']}");
         _showSuccessDialog('በተሳካ ሁኔታ ገብተዋል!');
         await Future.delayed(const Duration(milliseconds: 500));
         Navigator.pushReplacement(
@@ -177,7 +177,7 @@ class _LoginPageState extends State<LoginPage> {
             .timeout(const Duration(seconds: 10));
 
         final role = record?['role'] ?? 'superadmin';
-        debugPrint("✅ Supabase Auth user logged in: $role");
+        debugPrint("  Supabase Auth user logged in: $role");
 
         if (role == 'superadmin') {
           _showSuccessDialog('በተሳካ ሁኔታ ገብተዋል!');
@@ -226,7 +226,7 @@ class _LoginPageState extends State<LoginPage> {
       );
       debugPrint("Database error: ${e.message}");
     } catch (e, stack) {
-      debugPrint("❌ Unexpected error during login: $e");
+      debugPrint("   Unexpected error during login: $e");
       debugPrint("📌 Stack: $stack");
       _showErrorDialog(
         'ስህተት',

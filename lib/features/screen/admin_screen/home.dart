@@ -19,7 +19,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
   final supabase = Supabase.instance.client;
 
   int studentCount = 0;
-  
+  int maleCount = 0;
+int femaleCount = 0;
   // Separate variables for pie chart (total) and latest attendance
   int totalPresentCount = 0;
   int totalAbsentCount = 0;
@@ -38,121 +39,127 @@ class _AdminHomePageState extends State<AdminHomePage> {
     super.initState();
     _fetchDashboardData();
   }
+Future<void> _fetchDashboardData() async {
+  setState(() => isLoading = true);
 
-  Future<void> _fetchDashboardData() async {
-    setState(() => isLoading = true);
+  try {
+    // Step 1: Find admin's class_id
+    final adminRes = await supabase
+        .from('users')
+        .select('class_id')
+        .eq('email', widget.adminEmail)
+        .eq('role', 'admin')
+        .maybeSingle();
 
-    try {
-      // ✅ Step 1: Find admin's class_id
-      final adminRes = await supabase
-          .from('users')
-          .select('class_id')
-          .eq('email', widget.adminEmail)
-          .eq('role', 'admin')
-          .maybeSingle();
+    if (adminRes == null || adminRes['class_id'] == null) {
+      throw Exception("No class assigned to this admin (${widget.adminEmail}).");
+    }
 
-      if (adminRes == null || adminRes['class_id'] == null) {
-        throw Exception("No class assigned to this admin (${widget.adminEmail}).");
-      }
+    final classId = adminRes['class_id'];
 
-      final classId = adminRes['class_id'];
+    // Step 2: Count students + sex breakdown
+    final studentRes = await supabase
+        .from('students')
+        .select('id, sex')                    // ← Changed from 'gender' to 'sex'
+        .eq('grade_id', classId);
 
-      // ✅ Step 2: Count students
-      final studentRes = await supabase
-          .from('students')
-          .select('id')
-          .eq('grade_id', classId);
+    studentCount = studentRes.length;
 
-      studentCount = studentRes.length;
+    maleCount = 0;
+    femaleCount = 0;
 
-      // ✅ Step 3: Get TOTAL attendance counts for pie chart
-      final totalAttendanceCounts = await supabase
-          .from('attendance')
-          .select('status')
-          .eq('class_id', classId);
-
-      // Reset total counts
-      totalPresentCount = 0;
-      totalAbsentCount = 0;
-      totalPatientCount = 0;
-
-      // Calculate total counts for pie chart
-      for (var record in totalAttendanceCounts) {
-        switch (record['status']) {
-          case 'Present':
-            totalPresentCount++;
-            break;
-          case 'Absent':
-            totalAbsentCount++;
-            break;
-          case 'Patient':
-            totalPatientCount++;
-            break;
-        }
-      }
-
-      // ✅ Step 4: Get latest date and LATEST attendance counts
-      final latestDateRes = await supabase
-          .from('attendance')
-          .select('attendance_date')
-          .eq('class_id', classId)
-          .order('attendance_date', ascending: false)
-          .limit(1);
-
-      // Reset latest counts
-      latestPresentCount = 0;
-      latestAbsentCount = 0;
-      latestPatientCount = 0;
-
-      if (latestDateRes.isNotEmpty) {
-        latestDate = latestDateRes.first['attendance_date'];
-        
-        // Get attendance for the latest date only
-        final latestAttendanceRes = await supabase
-            .from('attendance')
-            .select('status')
-            .eq('class_id', classId)
-            .eq('attendance_date', latestDate!);
-
-        // Calculate latest date counts
-        for (var record in latestAttendanceRes) {
-          switch (record['status']) {
-            case 'Present':
-              latestPresentCount++;
-              break;
-            case 'Absent':
-              latestAbsentCount++;
-              break;
-            case 'Patient':
-              latestPatientCount++;
-              break;
-          }
-        }
-      } else {
-        latestDate = null;
-      }
-
-      debugPrint("📊 TOTAL Stats → P:$totalPresentCount, A:$totalAbsentCount, Pt:$totalPatientCount");
-      debugPrint("📅 LATEST Stats → P:$latestPresentCount, A:$latestAbsentCount, Pt:$latestPatientCount");
-      debugPrint("📅 Latest date: $latestDate");
-
-      setState(() => isLoading = false);
-    } catch (e, stack) {
-      debugPrint("❌ Error in _fetchDashboardData: $e");
-      debugPrint("📍 Stacktrace: $stack");
-      setState(() => isLoading = false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("⚠️ Could not fetch data: ${e.toString()}"),
-            backgroundColor: Colors.red,
-          ),
-        );
+    for (var student in studentRes) {
+      final sexValue = (student['sex'] as String?)?.toLowerCase().trim() ?? '';
+      if (sexValue == 'male' || sexValue == 'm') {
+        maleCount++;
+      } else if (sexValue == 'female' || sexValue == 'f') {
+        femaleCount++;
       }
     }
-  }
 
+    // Step 3: Get TOTAL attendance counts for pie chart
+    final totalAttendanceCounts = await supabase
+        .from('attendance')
+        .select('status')
+        .eq('class_id', classId);
+
+    totalPresentCount = 0;
+    totalAbsentCount = 0;
+    totalPatientCount = 0;
+
+    for (var record in totalAttendanceCounts) {
+      switch (record['status']) {
+        case 'Present':
+          totalPresentCount++;
+          break;
+        case 'Absent':
+          totalAbsentCount++;
+          break;
+        case 'Patient':
+          totalPatientCount++;
+          break;
+      }
+    }
+
+    // Step 4: Get latest date and LATEST attendance counts
+    final latestDateRes = await supabase
+        .from('attendance')
+        .select('attendance_date')
+        .eq('class_id', classId)
+        .order('attendance_date', ascending: false)
+        .limit(1);
+
+    latestPresentCount = 0;
+    latestAbsentCount = 0;
+    latestPatientCount = 0;
+
+    if (latestDateRes.isNotEmpty) {
+      latestDate = latestDateRes.first['attendance_date'];
+
+      final latestAttendanceRes = await supabase
+          .from('attendance')
+          .select('status')
+          .eq('class_id', classId)
+          .eq('attendance_date', latestDate!);
+
+      for (var record in latestAttendanceRes) {
+        switch (record['status']) {
+          case 'Present':
+            latestPresentCount++;
+            break;
+          case 'Absent':
+            latestAbsentCount++;
+            break;
+          case 'Patient':
+            latestPatientCount++;
+            break;
+        }
+      }
+    } else {
+      latestDate = null;
+    }
+
+    debugPrint("📊 TOTAL Stats → P:$totalPresentCount, A:$totalAbsentCount, Pt:$totalPatientCount");
+    debugPrint("📅 LATEST Stats → P:$latestPresentCount, A:$latestAbsentCount, Pt:$latestPatientCount");
+    debugPrint("📅 Latest date: $latestDate");
+    debugPrint("👨‍🎓 Male: $maleCount | 👩‍🎓 Female: $femaleCount | Total: $studentCount");
+
+    setState(() => isLoading = false);
+  } catch (e, stack) {
+    debugPrint("Error in _fetchDashboardData: $e");
+    debugPrint("Stacktrace: $stack");
+    setState(() => isLoading = false);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("⚠️ Could not fetch data: ${e.toString()}"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -209,61 +216,124 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 children: [
                   _buildWelcomeHeader(),
                   const SizedBox(height: 24),
-                  _buildAttendanceOverview(), // Pie chart - uses TOTAL counts
-                  const SizedBox(height: 24),
                   _buildLatestAttendance(), // Latest section - uses LATEST counts
+                  const SizedBox(height: 24),
+                  _buildAttendanceOverview(), // Pie chart - uses TOTAL counts
+                  
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildWelcomeHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.primary.withOpacity(0.9),
-            AppColors.primaryLight.withOpacity(0.9),
+ Widget _buildWelcomeHeader() {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          AppColors.primary.withOpacity(0.95),
+          AppColors.primaryLight.withOpacity(0.85),
+        ],
+      ),
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.primary.withOpacity(0.35),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          studentCount.toString(),
+          style: GoogleFonts.dmSans(
+            color: AppColors.textOnPrimary,
+            fontSize: 52,
+            fontWeight: FontWeight.w800,
+            height: 1.0,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Total Students',
+          style: GoogleFonts.dmSans(
+            color: AppColors.textOnPrimary.withOpacity(0.85),
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+
+        const SizedBox(height: 28),
+
+        // Male & Female side by side
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            // Male card
+            Expanded(
+              child: _buildGenderMiniCard(
+                label: 'Male',
+                count: maleCount,
+                color: Colors.blue[700]!,
+              ),
+            ),
+            const SizedBox(width: 16),
+            // Female card
+            Expanded(
+              child: _buildGenderMiniCard(
+                label: 'Female',
+                count: femaleCount,
+                color: Colors.pink[600]!,
+              ),
+            ),
           ],
         ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+      ],
+    ),
+  );
+}
+
+Widget _buildGenderMiniCard({
+  required String label,
+  required int count,
+  required Color color,
+}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+    decoration: BoxDecoration(
+      color: Colors.white.withOpacity(0.18),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.white.withOpacity(0.25)),
+    ),
+    child: Column(
+      children: [
+                Text(
+          count.toString(),
+          style: GoogleFonts.dmSans(
+            color: AppColors.textOnPrimary,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            studentCount.toString(),
-            style: GoogleFonts.dmSans(
-              color: AppColors.textOnPrimary,
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-            ),
+        ),
+        Text(
+          label,
+          style: GoogleFonts.dmSans(
+            color: AppColors.textOnPrimary.withOpacity(0.9),
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Total Students',
-            style: GoogleFonts.dmSans(
-              color: AppColors.textOnPrimary.withOpacity(0.8),
-              fontWeight: FontWeight.w500,
-              fontSize: 20,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   Widget _buildAttendanceOverview() {
     return Container(

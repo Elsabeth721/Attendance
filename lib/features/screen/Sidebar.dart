@@ -2,12 +2,13 @@ import 'package:attendance_management_system/core/constants.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/add_student.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/create_todays_attendance.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/all_attendance.dart'; // Add this import
+import 'package:attendance_management_system/features/screen/admin_screen/update_student.dart';
 import 'package:attendance_management_system/features/screen/login.dart';
 import 'package:attendance_management_system/features/screen/superadmin_screen/list_admin.dart';
 import 'package:attendance_management_system/features/screen/superadmin_screen/list_class.dart';
 import 'package:flutter/material.dart'; 
 import 'package:google_fonts/google_fonts.dart';
-
+import 'package:attendance_management_system/features/screen/admin_screen/search_attendance.dart';
 class SidebarMenu extends StatelessWidget {
   final String userRole; // 'superadmin' or 'admin'
   final String userName;
@@ -192,6 +193,28 @@ class SidebarMenu extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => AllAttendancePage(adminEmail: adminEmail!)),
+            );
+          },
+        ),
+        buildMenuItem(
+          context,
+          Icons.list_alt,
+          "Update Student Data",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => ManageStudentsPage(adminEmail: adminEmail!)),
+            );
+          },
+        ),
+        buildMenuItem(
+          context,
+          Icons.list_alt,
+          "Attendance by Search",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => SearchAttendance(adminEmail: adminEmail!)),
             );
           },
         ),

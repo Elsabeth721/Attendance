@@ -26,7 +26,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
   Future<void> _fetchClasses() async {
     setState(() => _isLoading = true);
     try {
-      // ✅ Fetch classes with student count
+      //   Fetch classes with student count
       final response = await supabase
           .from('classes')
           .select('id, name, students(id)')
@@ -45,7 +45,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
     } catch (e) {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("❌ Error fetching classes: $e")),
+        SnackBar(content: Text("   Error fetching classes: $e")),
       );
     }
   }
@@ -120,7 +120,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ Class "$className" deleted successfully'),
+            content: Text('  Class "$className" deleted successfully'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -129,7 +129,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('❌ Error deleting class: $e'),
+            content: Text('   Error deleting class: $e'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -188,7 +188,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
 
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('✅ Class name updated to "$newName"'),
+                      content: Text('  Class name updated to "$newName"'),
                       backgroundColor: AppColors.success,
                     ),
                   );
@@ -198,7 +198,7 @@ class _ListClassesPageState extends State<ListClassesPage> {
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('❌ Error updating class: $e'),
+                      content: Text('   Error updating class: $e'),
                       backgroundColor: AppColors.error,
                     ),
                   );

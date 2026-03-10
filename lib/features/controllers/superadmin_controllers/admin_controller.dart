@@ -23,9 +23,9 @@
 //         'class_id': classId,
 //       });
 
-//       print("✅ Admin created: $response");
+//       print("  Admin created: $response");
 //     } catch (e) {
-//       print("❌ Error creating admin: $e");
+//       print("   Error creating admin: $e");
 //       rethrow;
 //     }
 //   }
@@ -64,7 +64,7 @@ class AdminController {
       
       return response != null;
     } catch (e) {
-      print("❌ Error checking email: $e");
+      print("   Error checking email: $e");
       return false;
     }
   }
@@ -126,18 +126,18 @@ class AdminController {
         'created_at': DateTime.now().toIso8601String(),
       });
 
-      print("✅ Admin created: $response");
+      print("  Admin created: $response");
     } on EmailAlreadyExistsException catch (e) {
-      print("❌ Email already exists: ${e.message}");
+      print("   Email already exists: ${e.message}");
       rethrow;
     } on PhoneNumberFormatException catch (e) {
-      print("❌ Invalid phone number: ${e.message}");
+      print("   Invalid phone number: ${e.message}");
       rethrow;
     } on FormatException catch (e) {
-      print("❌ Invalid grade: ${e.message}");
+      print("   Invalid grade: ${e.message}");
       rethrow;
     } on PostgrestException catch (e) {
-      print("❌ Database error creating admin: $e");
+      print("   Database error creating admin: $e");
       
       // Check for duplicate email error from database
       if (e.message.contains('duplicate key') || 
@@ -150,7 +150,7 @@ class AdminController {
       
       rethrow;
     } catch (e) {
-      print("❌ Error creating admin: $e");
+      print("   Error creating admin: $e");
       rethrow;
     }
   }
@@ -173,9 +173,9 @@ class AdminController {
         'class_id': null, // Superadmins don’t have class_id
       });
 
-      print("✅ Superadmin created: $response");
+      print("  Superadmin created: $response");
     } catch (e) {
-      print("❌ Error creating superadmin: $e");
+      print("   Error creating superadmin: $e");
       rethrow;
     }
   }
@@ -193,10 +193,10 @@ class AdminController {
       }
 
       final response = await query;
-      print("✅ Admins fetched: $response");
+      print("  Admins fetched: $response");
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
-      print("❌ Error listing admins: $e");
+      print("   Error listing admins: $e");
       return [];
     }
   }

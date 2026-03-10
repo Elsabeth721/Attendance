@@ -24,6 +24,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
 
   final supabase = Supabase.instance.client;
   bool _isLoading = true;
+  bool _isSaving = false; // Prevents double submission
 
   @override
   void initState() {
@@ -48,7 +49,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
         _isLoading = false;
       });
     } catch (e, stack) {
-      debugPrint("❌ Error fetching admin class: $e");
+      debugPrint("   Error fetching admin class: $e");
       debugPrint("📌 Stack: $stack");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error loading admin class: $e")),
@@ -57,56 +58,90 @@ class _AddStudentPageState extends State<AddStudentPage> {
     }
   }
 
- Future<void> _saveStudent() async {
-  if (!_formKey.currentState!.validate()) return;
-
-  try {
-    final adminRecord = await supabase
-        .from('users')
-        .select('id ,class_id')
-        .eq('email', widget.adminEmail)
-        .maybeSingle();
-
-    if (adminRecord == null || adminRecord['class_id'] == null) {
-      throw Exception("Admin's class not found.");
+  String? _validatePhone(String? value, {bool required = true}) {
+    if (value == null || value.trim().isEmpty) {
+      return required ? "Enter phone number" : null;
     }
 
-    final classId = adminRecord['class_id'];
+    // Remove any non-digit characters (spaces, +, -, etc.)
+    final cleanedPhone = value.replaceAll(RegExp(r'[^\d]'), '');
 
-    await supabase.from('students').insert({
-      'first_name': _firstNameController.text.trim(),
-      'last_name': _lastNameController.text.trim(),
-      'phone_number1': _phone1Controller.text.trim(),
-      'phone_number2':
-          _phone2Controller.text.trim().isEmpty ? null : _phone2Controller.text.trim(),
-      'sex': _selectedSex,
-      'grade_id': classId,
-      'created_by': adminRecord['id'], 
-      'created_at': DateTime.now().toIso8601String(),
-    });
+    // Must be exactly 10 digits
+    if (cleanedPhone.length != 10) {
+      return "Phone number must be 10 digits";
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("✅ Student added successfully!")),
-    );
+    // Must start with 09 or 07
+    if (!cleanedPhone.startsWith('09') && !cleanedPhone.startsWith('07')) {
+      return "Phone number must start with '09' or '07'";
+    }
 
-    Navigator.pop(context);
-
-  } catch (e, stack) {
-    debugPrint("❌ Error adding student: $e");
-    debugPrint("📌 Stack trace: $stack");
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("❌ Error adding student: $e")),
-    );
+    return null;
   }
-}
 
-  Future<String?> _getAdminId() async {
-    final response = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', widget.adminEmail)
-        .maybeSingle();
-    return response?['id'];
+  Future<void> _saveStudent() async {
+    if (_isSaving) return; // Prevent double tap
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+
+    try {
+      final adminRecord = await supabase
+          .from('users')
+          .select('id ,class_id')
+          .eq('email', widget.adminEmail)
+          .maybeSingle();
+
+      if (adminRecord == null || adminRecord['class_id'] == null) {
+        throw Exception("Admin's class not found.");
+      }
+
+      final classId = adminRecord['class_id'];
+
+      await supabase.from('students').insert({
+        'first_name': _firstNameController.text.trim(),
+        'last_name': _lastNameController.text.trim(),
+        'phone_number1': _phone1Controller.text.trim(),
+        'phone_number2':
+            _phone2Controller.text.trim().isEmpty ? null : _phone2Controller.text.trim(),
+        'sex': _selectedSex,
+        'grade_id': classId,
+        'created_by': adminRecord['id'],
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      // Show success message clearly
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Student added successfully!",
+            style: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: AppColors.success,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+
+      // Small delay to ensure SnackBar is visible before popping
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      if (mounted) {
+        Navigator.pop(context, true); // Return true to indicate success (caller can refresh if needed)
+      }
+    } catch (e, stack) {
+      debugPrint("   Error adding student: $e");
+      debugPrint("📌 Stack trace: $stack");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Error adding student: $e"),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -137,39 +172,36 @@ class _AddStudentPageState extends State<AddStudentPage> {
                       TextFormField(
                         style: GoogleFonts.dmSans(),
                         controller: _firstNameController,
-                        decoration: _inputDecoration("First Name"),
+                        decoration: _inputDecoration("First Name (ስም)"),
                         validator: (value) =>
-                            value!.isEmpty ? "Enter first name" : null,
+                            value!.trim().isEmpty ? "Enter first name" : null,
                       ),
                       const SizedBox(height: 15),
 
-                      // Last Name
                       TextFormField(
                         style: GoogleFonts.dmSans(),
                         controller: _lastNameController,
-                        decoration: _inputDecoration("Last Name"),
+                        decoration: _inputDecoration("Last Name (የአባት ስም)"),
                         validator: (value) =>
-                            value!.isEmpty ? "Enter last name" : null,
+                            value!.trim().isEmpty ? "Enter last name" : null,
                       ),
                       const SizedBox(height: 15),
 
-                      // Phone 1
                       TextFormField(
                         style: GoogleFonts.dmSans(),
                         controller: _phone1Controller,
-                        decoration: _inputDecoration("Phone Number 1"),
+                        decoration: _inputDecoration("Phone Number 1 (Required)"),
                         keyboardType: TextInputType.phone,
-                        validator: (value) =>
-                            value!.isEmpty ? "Enter phone number" : null,
+                        validator: _validatePhone, // Strict validation for primary phone
                       ),
                       const SizedBox(height: 15),
 
-                      // Phone 2
                       TextFormField(
                         style: GoogleFonts.dmSans(),
                         controller: _phone2Controller,
                         decoration: _inputDecoration("Phone Number 2 (Optional)"),
                         keyboardType: TextInputType.phone,
+                        validator: (value) => _validatePhone(value, required: false),
                       ),
                       const SizedBox(height: 15),
 
@@ -188,7 +220,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: _saveStudent,
+                          onPressed: _isSaving ? null : _saveStudent, // Disable while saving
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.buttonPrimary,
                             foregroundColor: Colors.white,
@@ -197,11 +229,13 @@ class _AddStudentPageState extends State<AddStudentPage> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: Text(
-                            "Save Student",
-                            style: GoogleFonts.dmSans(
-                                fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
+                          child: _isSaving
+                              ? const CircularProgressIndicator(color: Colors.white)
+                              : Text(
+                                  "Save Student",
+                                  style: GoogleFonts.dmSans(
+                                      fontSize: 18, fontWeight: FontWeight.bold),
+                                ),
                         ),
                       ),
                     ],
@@ -225,5 +259,14 @@ class _AddStudentPageState extends State<AddStudentPage> {
         borderRadius: BorderRadius.circular(12),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _phone1Controller.dispose();
+    _phone2Controller.dispose();
+    super.dispose();
   }
 }

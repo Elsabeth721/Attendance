@@ -15,6 +15,7 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
   final supabase = Supabase.instance.client;
   List<Map<String, dynamic>> _admins = [];
   bool _isLoading = true;
+  bool _isPasswordVisible = false;
 
   @override
   void initState() {
@@ -35,9 +36,9 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
       setState(() {
         _admins = List<Map<String, dynamic>>.from(response);
       });
-      debugPrint("✅ Fetched admins: $_admins");
+      debugPrint("  Fetched admins: $_admins");
     } catch (e, stack) {
-      debugPrint("❌ Error fetching admins: $e");
+      debugPrint("   Error fetching admins: $e");
       debugPrint("📌 Stack: $stack");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -51,6 +52,28 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
     } finally {
       setState(() => _isLoading = false);
     }
+  }
+
+  // Phone number validation function
+  String? _validatePhoneNumber(String? value) {
+    if (value == null || value.isEmpty) {
+      return "Phone number is required";
+    }
+    
+    // Remove any non-digit characters
+    final cleanedPhone = value.replaceAll(RegExp(r'[^\d]'), '');
+    
+    // Check if phone starts with 09 OR 07 (fixed the condition)
+    if (!cleanedPhone.startsWith('09') && !cleanedPhone.startsWith('07')) {
+      return "Phone number must start with '09' or '07'";
+    }
+    
+    // Check total length is 10 digits
+    if (cleanedPhone.length != 10) {
+      return "Phone number must be exactly 10 digits";
+    }
+    
+    return null;
   }
 
   Future<void> _deleteAdmin(String adminId, String adminName) async {
@@ -112,7 +135,7 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '✅ Admin "$adminName" deleted successfully',
+              '  Admin "$adminName" deleted successfully',
               style: GoogleFonts.dmSans(),
             ),
             backgroundColor: AppColors.success,
@@ -124,7 +147,7 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '❌ Error deleting admin: $e',
+              '   Error deleting admin: $e',
               style: GoogleFonts.dmSans(),
             ),
             backgroundColor: AppColors.error,
@@ -246,11 +269,41 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
       ),
     );
   }
+    InputDecoration _inputDecoration(String label, IconData icon, {Widget? suffixIcon}) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: GoogleFonts.dmSans(
+        color: AppColors.textSecondary,
+      ),
+      prefixIcon: Icon(icon, color: AppColors.primary),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: AppColors.surface,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.error, width: 2),
+      ),
+    );
+  }
 
   Future<void> _showEditAdminDialog(Map<String, dynamic> admin) async {
     final nameController = TextEditingController(text: admin['username'] ?? '');
     final emailController = TextEditingController(text: admin['email'] ?? '');
+    final passwordController = TextEditingController(); // Empty for password
     final phoneController = TextEditingController(text: admin['phone_number'] ?? '');
+    final _formKey = GlobalKey<FormState>();
     
     await showDialog(
       context: context,
@@ -265,45 +318,83 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
           ),
         ),
         content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: 'Name',
-                  labelStyle: GoogleFonts.dmSans(),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  decoration: _inputDecoration(
+                    'Name *',
+                    Icons.person_outline,
+                  ),
+                  style: GoogleFonts.dmSans(),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Name is required';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: emailController,
+                  decoration: _inputDecoration(
+                    'Email *',
+                    Icons.email_outlined,
+                  ),
+                  style: GoogleFonts.dmSans(),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Email is required';
+                    }
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value)) {
+                      return 'Please enter a valid email';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: passwordController,
+                  obscureText: !_isPasswordVisible,
+                  decoration: _inputDecoration("Password", Icons.lock_outline,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                      color: AppColors.primary,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _isPasswordVisible = !_isPasswordVisible;
+                      });
+                    },
                   ),
                 ),
-                style: GoogleFonts.dmSans(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: emailController,
-                decoration: InputDecoration(
-                  labelText: 'Email',
-                  labelStyle: GoogleFonts.dmSans(),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  style: GoogleFonts.dmSans(),
+                  // Optional validator - only validate if something is entered
+                  validator: (value) {
+                    if (value != null && value.isNotEmpty && value.length < 6) {
+                      return 'Password must be at least 6 characters';
+                    }
+                    return null;
+                  },
                 ),
-                style: GoogleFonts.dmSans(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phoneController,
-                decoration: InputDecoration(
-                  labelText: 'Phone',
-                  labelStyle: GoogleFonts.dmSans(),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: phoneController,
+                  decoration: _inputDecoration(
+                  'Phone Number *',
+                  Icons.phone_outlined,
                   ),
+                  style: GoogleFonts.dmSans(),
+                  keyboardType: TextInputType.phone,
+                  validator: _validatePhoneNumber,
                 ),
-                style: GoogleFonts.dmSans(),
-              ),
-            ],
+
+              ],
+            ),
           ),
         ),
         actions: [
@@ -318,37 +409,41 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final newName = nameController.text.trim();
-              final newEmail = emailController.text.trim();
-              final newPhone = phoneController.text.trim();
-              
-              if (newName.isEmpty || newEmail.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Please fill in all required fields',
-                      style: GoogleFonts.dmSans(),
-                    ),
-                    backgroundColor: AppColors.warning,
-                  ),
-                );
+              if (!_formKey.currentState!.validate()) {
                 return;
               }
-              
+
+              final newName = nameController.text.trim();
+              final newEmail = emailController.text.trim();
+              final newPassword = passwordController.text.trim();
+              final newPhone = phoneController.text.trim();
+
+              // Prepare update data
+              final Map<String, dynamic> updateData = {
+                'username': newName,
+                'email': newEmail,
+                'phone_number': newPhone,
+              };
+
+              // Only include password if it's not empty
+              if (newPassword.isNotEmpty) {
+                updateData['password'] = newPassword;
+                // Note: You should hash the password before storing it
+                // If using Supabase Auth, you might need to use a different method
+              }
+
               try {
                 await supabase
                     .from('users')
-                    .update({
-                      'username': newName,
-                      'email': newEmail,
-                      'phone_number': newPhone,
-                    })
+                    .update(updateData)
                     .eq('id', admin['id']);
                 
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      '✅ Admin updated successfully',
+                      newPassword.isNotEmpty 
+                        ? '  Admin updated successfully with new password'
+                        : '  Admin updated successfully',
                       style: GoogleFonts.dmSans(),
                     ),
                     backgroundColor: AppColors.success,
@@ -361,7 +456,7 @@ class _ListAdminsPageState extends State<ListAdminsPage> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      '❌ Error updating admin: $e',
+                      '   Error updating admin: $e',
                       style: GoogleFonts.dmSans(),
                     ),
                     backgroundColor: AppColors.error,
