@@ -71,7 +71,7 @@
 44        android:extractNativeLibs="true"
 45        android:icon="@mipmap/ic_launcher"
 45-->C:\Users\user\Downloads\attendance\attendance\android\app\src\main\AndroidManifest.xml:16:9-43
-46        android:label="ፍሬ-ሃይማኖት መርሃግብር"
+46        android:label="ፍሬ-ሃይማኖት በገና"
 46-->C:\Users\user\Downloads\attendance\attendance\android\app\src\main\AndroidManifest.xml:13:9-36
 47        android:networkSecurityConfig="@xml/network_security_config"
 47-->C:\Users\user\Downloads\attendance\attendance\android\app\src\main\AndroidManifest.xml:15:9-69

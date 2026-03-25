@@ -5,9 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://uomnspcnvdcgasbzssgy.supabase.co',
+    url: 'https://onafbfpruhjoyljzponz.supabase.co',
     anonKey:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvbW5zcGNudmRjZ2FzYnpzc2d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwNzg4MjcsImV4cCI6MjA4NDY1NDgyN30.ls6Th5G9RiozHLT1VOxFogYvnxXZZhqX_i4Sb_1l4lw',
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9uYWZiZnBydWhqb3lsanpwb256Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAwMTgyODAsImV4cCI6MjA4NTU5NDI4MH0.zoE9YpQe51Y72XJ7a5NL5SbRLQt6Vn25M_JTyu5N0PU",
         authOptions: const FlutterAuthClientOptions(
     autoRefreshToken: true,
   ),

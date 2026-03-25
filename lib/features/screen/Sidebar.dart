@@ -2,6 +2,7 @@ import 'package:attendance_management_system/core/constants.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/add_student.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/create_todays_attendance.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/all_attendance.dart'; // Add this import
+import 'package:attendance_management_system/features/screen/admin_screen/payment.dart';
 import 'package:attendance_management_system/features/screen/admin_screen/update_student.dart';
 import 'package:attendance_management_system/features/screen/login.dart';
 import 'package:attendance_management_system/features/screen/superadmin_screen/list_admin.dart';
@@ -215,6 +216,17 @@ class SidebarMenu extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => SearchAttendance(adminEmail: adminEmail!)),
+            );
+          },
+        ),
+         buildMenuItem(
+          context,
+          Icons.list_alt,
+          "Payment Tracking",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => PaymentTrackingPage(adminEmail: adminEmail!)),
             );
           },
         ),

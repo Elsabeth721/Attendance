@@ -94,7 +94,7 @@ class _SimpleSplashScreenState extends State<SimpleSplashScreen>
             ],
           ).createShader(bounds),
           child: Text(
-            'ፍሬ-ሃይማኖት መርሃግብር Attendance',
+            'ፍሬ-ሃይማኖት በገና Attendance',
             textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(
                   fontWeight: FontWeight.bold,

@@ -593,7 +593,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
   }
 }
  
-  Future<bool> _requestStoragePermission() async {
+ Future<bool> _requestStoragePermission() async {
     try {
       if (await Permission.manageExternalStorage.isGranted) {
         return true;
@@ -606,7 +606,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     }
   }
 
-  Future<void> _exportToCSV() async {
+Future<void> _exportToCSV() async {
     setState(() => isExporting = true);
     try {
       final hasPermission = await _requestStoragePermission();
@@ -659,7 +659,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     }
   }
 
-  Future<void> _exportToText() async {
+Future<void> _exportToText() async {
     setState(() => isExporting = true);
     try {
       if (!await _requestStoragePermission()) {
@@ -693,7 +693,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     }
   }
 
-  void _showExportMenu() {
+void _showExportMenu() {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
@@ -766,7 +766,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     );
   }
 
-  String _generateCSVContent() {
+String _generateCSVContent() {
     final students = <String, Map<DateTime, String>>{};
     for (var record in filteredRecords) {
       students.putIfAbsent(record["name"], () => {});
@@ -795,7 +795,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     return csv.toString();
   }
 
-  String _generateTextContent() {
+String _generateTextContent() {
     final students = <String, Map<DateTime, String>>{};
     for (var record in filteredRecords) {
       students.putIfAbsent(record["name"], () => {});
@@ -855,7 +855,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     return text.toString();
   }
 
-  void _showExportSuccess(String format, String filePath) {
+void _showExportSuccess(String format, String filePath) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Column(
@@ -890,7 +890,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     );
   }
 
-  void _showExportError(String error) {
+void _showExportError(String error) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Column(
@@ -920,7 +920,7 @@ class _AllAttendancePageState extends State<AllAttendancePage> {
     );
   }
 
-  Widget _buildExportOption({
+Widget _buildExportOption({
     required IconData icon,
     required String title,
     required String subtitle,
@@ -1018,7 +1018,8 @@ Future<void> _updateAttendanceStatus(
     );
   }
 }
-  Future<void> _deleteAttendanceRecord(String attendanceId) async {
+ 
+Future<void> _deleteAttendanceRecord(String attendanceId) async {
     try {
       await supabase.from("attendance").delete().eq("id", attendanceId);
       await fetchAttendanceRecords();
@@ -1038,7 +1039,7 @@ Future<void> _updateAttendanceStatus(
     }
   }
 
-  Future<void> _editColumnDate(DateTime oldDate) async {
+Future<void> _editColumnDate(DateTime oldDate) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: oldDate,
@@ -1110,7 +1111,7 @@ Future<void> _updateAttendanceStatus(
     }
   }
 
-  void _showEditDialog(Map<String, dynamic> record) {
+void _showEditDialog(Map<String, dynamic> record) {
     String currentStatus = record["status"];
     showDialog(
       context: context,
@@ -1238,7 +1239,7 @@ Future<void> _updateAttendanceStatus(
     );
   }
 
-  void _showDeleteConfirmation(Map<String, dynamic> record) {
+void _showDeleteConfirmation(Map<String, dynamic> record) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1285,7 +1286,7 @@ Future<void> _updateAttendanceStatus(
     );
   }
 
-  Widget _getStatusIcon(String status) {
+Widget _getStatusIcon(String status) {
     switch (status) {
       case "Present":
         return Icon(Icons.check_circle, color: AppColors.success, size: 18);
@@ -1298,7 +1299,7 @@ Future<void> _updateAttendanceStatus(
     }
   }
 
-  Color _getStatusColor(String status) {
+Color _getStatusColor(String status) {
     switch (status) {
       case "Present":
         return AppColors.success;
@@ -1311,7 +1312,7 @@ Future<void> _updateAttendanceStatus(
     }
   }
 
-  List<Map<String, dynamic>> get filteredRecords {
+List<Map<String, dynamic>> get filteredRecords {
     return allRecords.where((record) {
       final matchesStatus = selectedStatus == "All" || record["status"] == selectedStatus;
       final matchesDate = (startDate == null ||
@@ -1360,7 +1361,7 @@ Future<void> _pickEndDate() async {
   }
 }
 
-  String _getPageTitle() {
+String _getPageTitle() {
     if (startDate == null && endDate == null) {
       return "All Attendance Records";
     } else if (startDate != null && endDate != null) {
@@ -1377,7 +1378,7 @@ Future<void> _pickEndDate() async {
   }
 
   @override
-  Widget build(BuildContext context) {
+Widget build(BuildContext context) {
     final dateFormatter = DateFormat("MMM dd");
 
     final students = <String, Map<DateTime, Map<String, dynamic>>>{};
@@ -1611,9 +1612,7 @@ students[record["name"]]![normalizedDate] = {
     );
   }
 
-
-
-  void _showStudentRecords(String studentName, Map<DateTime, Map<String, dynamic>> records) {
+void _showStudentRecords(String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final sortedDates = records.keys.toList()..sort();
 
     showDialog(
@@ -1744,7 +1743,7 @@ students[record["name"]]![normalizedDate] = {
     );
   }
 
-  void _downloadStudentExcel(String studentName, Map<DateTime, Map<String, dynamic>> records) {
+void _downloadStudentExcel(String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final csvData = _generateStudentCSV(studentName, records);
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1767,7 +1766,7 @@ students[record["name"]]![normalizedDate] = {
     );
   }
 
-  String _generateStudentCSV(String studentName, Map<DateTime, Map<String, dynamic>> records) {
+String _generateStudentCSV(String studentName, Map<DateTime, Map<String, dynamic>> records) {
     final csv = StringBuffer();
     final sortedDates = records.keys.toList()..sort();
 
